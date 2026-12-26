@@ -17,6 +17,7 @@ from app.agent.schemas import (
     MyLoansInput,
     RenewLoanInput,
     SearchBooksInput,
+    RoomDetailInput,
 )
 from app.agent.state import AgentState
 from app.config import get_settings
@@ -67,23 +68,31 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-    "type": "function",
-    "function": {
-        "name": "list_my_loans",
-        "description": (
-            "Tampilkan daftar buku yang sedang "
-            "dipinjam anggota beserta tanggal "
-            "jatuh tempo dan kode transaksinya."
-        ),
-        "parameters": MyLoansInput.model_json_schema(),
+        "type": "function",
+        "function": {
+            "name": "list_my_loans",
+            "description": (
+                "Tampilkan daftar buku yang sedang "
+                "dipinjam anggota beserta tanggal "
+                "jatuh tempo dan kode transaksinya."
+            ),
+            "parameters": MyLoansInput.model_json_schema(),
+        },
     },
-},
     {
         "type": "function",
         "function": {
             "name": "check_room_availability",
             "description": "Cek ketersediaan ruang rapat pada tanggal dan jam tertentu, sekaligus menyarankan ruang atau jam alternatif bila bentrok.",
             "parameters": CheckRoomInput.model_json_schema(),
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_room_detail",
+            "description": "Tampilkan detail satu ruang rapat meliputi nama, lantai, kapasitas, dan daftar fasilitasnya.",
+            "parameters": RoomDetailInput.model_json_schema(),
         },
     },
     {
@@ -209,12 +218,14 @@ def _dispatch_tool(
                     )
                     pdf_url = res.get("pdf_url")
                     result = res
+
         elif name == "list_my_loans":
-                args = MyLoansInput.model_validate(parsed_json)
-                loans = library_service.list_loans(nim=args.nim)
-                result = {
-                    "loans": [l for l in loans if l["status"] == "ACTIVE"]
-                }
+            args = MyLoansInput.model_validate(parsed_json)
+            loans = library_service.list_loans(nim=args.nim)
+            result = {
+                "loans": [l for l in loans if l["status"] == "ACTIVE"]
+            }
+
         elif name == "renew_book_loan":
             args = RenewLoanInput.model_validate(parsed_json)
             result = _run_with_retry(lambda: library_service.renew_loan(args.loan_id), tracer, name)
@@ -232,6 +243,12 @@ def _dispatch_tool(
                 tracer,
                 name,
             )
+
+        elif name == "get_room_detail":
+            args = RoomDetailInput.model_validate(parsed_json)
+            rooms = library_service.list_rooms()
+            room = next((r for r in rooms if r["room_id"] == args.room_id.upper()), None)
+            result = room or {"error": f"Ruang {args.room_id} tidak ditemukan."}
 
         elif name == "book_meeting_room":
             args = BookRoomInput.model_validate(parsed_json)
