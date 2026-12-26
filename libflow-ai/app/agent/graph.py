@@ -445,15 +445,12 @@ def run_library_agent(
             tracer.add_usage(response.usage.prompt_tokens, response.usage.completion_tokens)
 
         msg = response.choices[0].message
-        assistant_dict: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
+        assistant_dict: dict[str, Any] = {"role": "assistant"}
+        if msg.content:
+            assistant_dict["content"] = msg.content
         if msg.tool_calls:
             assistant_dict["tool_calls"] = [
-                {
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {"name": tc.function.name, "arguments": tc.function.arguments},
-                }
-                for tc in msg.tool_calls
+                tc.model_dump(exclude_none=True) for tc in msg.tool_calls
             ]
             tracer.add_step(
                 "RENCANA",
@@ -502,6 +499,7 @@ def run_library_agent(
                 {
                     "role": "tool",
                     "tool_call_id": tc["id"],
+                    "name": fn["name"],
                     "content": json.dumps(result, ensure_ascii=False),
                 }
             )

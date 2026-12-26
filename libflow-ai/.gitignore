@@ -7,3 +7,5 @@ __pycache__/
 .venv/
 output/*.pdf
 .pytest_cache/
+
+.env
