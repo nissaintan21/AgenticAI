@@ -14,6 +14,7 @@ from app.agent.schemas import (
     CheckRoomInput,
     MemberStatusInput,
     PolicySearchInput,
+    MyLoansInput,
     RenewLoanInput,
     SearchBooksInput,
 )
@@ -65,6 +66,18 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "parameters": RenewLoanInput.model_json_schema(),
         },
     },
+    {
+    "type": "function",
+    "function": {
+        "name": "list_my_loans",
+        "description": (
+            "Tampilkan daftar buku yang sedang "
+            "dipinjam anggota beserta tanggal "
+            "jatuh tempo dan kode transaksinya."
+        ),
+        "parameters": MyLoansInput.model_json_schema(),
+    },
+},
     {
         "type": "function",
         "function": {
@@ -196,7 +209,12 @@ def _dispatch_tool(
                     )
                     pdf_url = res.get("pdf_url")
                     result = res
-
+        elif name == "list_my_loans":
+                args = MyLoansInput.model_validate(parsed_json)
+                loans = library_service.list_loans(nim=args.nim)
+                result = {
+                    "loans": [l for l in loans if l["status"] == "ACTIVE"]
+                }
         elif name == "renew_book_loan":
             args = RenewLoanInput.model_validate(parsed_json)
             result = _run_with_retry(lambda: library_service.renew_loan(args.loan_id), tracer, name)
